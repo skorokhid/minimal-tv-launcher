@@ -19,11 +19,29 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.minimal.tv"
-              android:versionCode="2"
-              android:versionName="2.0">
+              android:versionCode="3"
+              android:versionName="3.0">
               <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
               <uses-feature android:name="android.software.leanback" android:required="false" />
               <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+              <queries>
+                  <package android:name="com.google.android.youtube.tv" />
+                  <package android:name="com.mediatek.wwtv.tvcenter" />
+                  <package android:name="com.android.vending" />
+                  <package android:name="com.android.tv.settings" />
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                  </intent>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
+
               <application android:label="Minimal TV" android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
                   <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true">
                       <intent-filter>
@@ -41,6 +59,7 @@ jobs:
           package com.minimal.tv;
 
           import android.app.Activity;
+          import android.content.ComponentName;
           import android.content.Context;
           import android.content.Intent;
           import android.content.pm.PackageManager;
@@ -51,6 +70,10 @@ jobs:
           import android.graphics.RectF;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
+          import android.net.ConnectivityManager;
+          import android.net.NetworkInfo;
+          import android.net.wifi.WifiInfo;
+          import android.net.wifi.WifiManager;
           import android.os.Bundle;
           import android.os.Handler;
           import android.os.Looper;
@@ -66,6 +89,7 @@ jobs:
 
           public class MainActivity extends Activity {
 
+              private TextView headerLabel;
               private TextView hourView;
               private TextView minView;
               private TextView secView;
@@ -74,7 +98,7 @@ jobs:
               private final Runnable clockRunnable = new Runnable() {
                   @Override
                   public void run() {
-                      updateClock();
+                      updateClockAndStatus();
                       handler.postDelayed(this, 1000);
                   }
               };
@@ -83,24 +107,23 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
 
-                  // Головний фон у стилі Notion Dark (#191919)
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setGravity(Gravity.CENTER);
                   root.setBackgroundColor(Color.parseColor("#191919"));
-                  root.setPadding(60, 40, 60, 40);
+                  root.setPadding(40, 40, 40, 40);
 
-                  // Верхній рядок: статус-бар у стилі Notion
-                  TextView headerLabel = new TextView(this);
+                  // Верхній статус-бар у стилі Notion зі станом мережі
+                  headerLabel = new TextView(this);
                   headerLabel.setText("WORKSPACE  /  HISENSE TV");
-                  headerLabel.setTextColor(Color.parseColor("#6B6B6B"));
+                  headerLabel.setTextColor(Color.parseColor("#787774"));
                   headerLabel.setTextSize(13);
                   headerLabel.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
                   headerLabel.setGravity(Gravity.CENTER);
-                  headerLabel.setPadding(0, 0, 0, 28);
+                  headerLabel.setPadding(0, 0, 0, 26);
                   root.addView(headerLabel);
 
-                  // Блок незвичайного Flip-годинника
+                  // Блок Flip-годинника
                   LinearLayout clockRow = new LinearLayout(this);
                   clockRow.setOrientation(LinearLayout.HORIZONTAL);
                   clockRow.setGravity(Gravity.CENTER);
@@ -115,14 +138,13 @@ jobs:
                   colon.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
                   colon.setPadding(16, 0, 16, 10);
 
-                  // Боковий блок із датою та секундами
                   LinearLayout metaCol = new LinearLayout(this);
                   metaCol.setOrientation(LinearLayout.VERTICAL);
                   metaCol.setGravity(Gravity.CENTER_VERTICAL);
                   metaCol.setPadding(28, 0, 0, 0);
 
                   secView = new TextView(this);
-                  secView.setTextColor(Color.parseColor("#E16259")); // Акцентний кораловий Notion
+                  secView.setTextColor(Color.parseColor("#E16259"));
                   secView.setTextSize(22);
                   secView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
 
@@ -141,12 +163,11 @@ jobs:
                   clockRow.addView(metaCol);
                   root.addView(clockRow);
 
-                  // Відступ перед картками
                   View spacer = new View(this);
-                  spacer.setLayoutParams(new LinearLayout.LayoutParams(1, 56));
+                  spacer.setLayoutParams(new LinearLayout.LayoutParams(1, 52));
                   root.addView(spacer);
 
-                  // Ряд карток у стилі Notion Callout / Board
+                  // Ряд із 4 мінімалістичних карток Notion
                   LinearLayout cardsRow = new LinearLayout(this);
                   cardsRow.setOrientation(LinearLayout.HORIZONTAL);
                   cardsRow.setGravity(Gravity.CENTER);
@@ -157,6 +178,7 @@ jobs:
                       "#4EA8DE",
                       1,
                       "com.mediatek.wwtv.tvcenter",
+                      null,
                       null
                   );
 
@@ -166,6 +188,17 @@ jobs:
                       "#EB5757",
                       2,
                       "com.google.android.youtube.tv",
+                      "com.google.android.apps.youtube.tv.activity.ShellActivity",
+                      null
+                  );
+
+                  LinearLayout cardPlay = createNotionCard(
+                      "Google Play",
+                      "Оновлення програм",
+                      "#4CAF50",
+                      4,
+                      "com.android.vending",
+                      "com.google.android.finsky.tvmainactivity.TvMainActivity",
                       null
                   );
 
@@ -175,11 +208,13 @@ jobs:
                       "#9B9A97",
                       3,
                       "com.android.tv.settings",
+                      null,
                       Settings.ACTION_SETTINGS
                   );
 
                   cardsRow.addView(cardHdmi);
                   cardsRow.addView(cardYoutube);
+                  cardsRow.addView(cardPlay);
                   cardsRow.addView(cardSettings);
 
                   root.addView(cardsRow);
@@ -220,34 +255,33 @@ jobs:
                   String accentHex,
                   int iconType,
                   final String packageName,
+                  final String explicitActivity,
                   final String fallbackAction
               ) {
                   final LinearLayout card = new LinearLayout(this);
                   card.setOrientation(LinearLayout.VERTICAL);
                   card.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                  card.setPadding(32, 28, 32, 28);
+                  card.setPadding(26, 24, 26, 24);
                   card.setFocusable(true);
                   card.setFocusableInTouchMode(true);
 
-                  LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(310, 210);
-                  params.setMargins(18, 0, 18, 0);
+                  LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(250, 195);
+                  params.setMargins(12, 0, 12, 0);
                   card.setLayoutParams(params);
 
-                  // Іконка в стилі Notion
                   NotionIconView icon = new NotionIconView(this, iconType, Color.parseColor(accentHex));
-                  LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(54, 54);
-                  iconParams.setMargins(0, 0, 0, 22);
+                  LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(50, 50);
+                  iconParams.setMargins(0, 0, 0, 20);
                   icon.setLayoutParams(iconParams);
 
                   final TextView titleView = new TextView(this);
                   titleView.setText(title);
-                  titleView.setTextSize(21);
+                  titleView.setTextSize(19);
                   titleView.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD);
-                  titleView.setTextColor(Color.parseColor("#EBEBEB"));
 
                   final TextView subView = new TextView(this);
                   subView.setText(subtitle);
-                  subView.setTextSize(14);
+                  subView.setTextSize(13);
                   subView.setTextColor(Color.parseColor("#8A8A8A"));
                   subView.setPadding(0, 6, 0, 0);
 
@@ -269,7 +303,7 @@ jobs:
                   card.setOnClickListener(new View.OnClickListener() {
                       @Override
                       public void onClick(View v) {
-                          launchApp(packageName, fallbackAction);
+                          launchApp(packageName, explicitActivity, fallbackAction);
                       }
                   });
 
@@ -291,14 +325,11 @@ jobs:
                   card.setBackground(shape);
               }
 
-              private void launchApp(String packageName, String fallbackAction) {
+              private void launchApp(String packageName, String explicitActivity, String fallbackAction) {
                   PackageManager pm = getPackageManager();
                   Intent intent = pm.getLeanbackLaunchIntentForPackage(packageName);
                   if (intent == null) {
                       intent = pm.getLaunchIntentForPackage(packageName);
-                  }
-                  if (intent == null && fallbackAction != null) {
-                      intent = new Intent(fallbackAction);
                   }
                   if (intent != null) {
                       intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -307,10 +338,27 @@ jobs:
                           return;
                       } catch (Exception ignored) {}
                   }
+                  if (explicitActivity != null) {
+                      try {
+                          Intent explicit = new Intent(Intent.ACTION_MAIN);
+                          explicit.setComponent(new ComponentName(packageName, explicitActivity));
+                          explicit.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(explicit);
+                          return;
+                      } catch (Exception ignored) {}
+                  }
+                  if (fallbackAction != null) {
+                      try {
+                          Intent fallback = new Intent(fallbackAction);
+                          fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                          startActivity(fallback);
+                          return;
+                      } catch (Exception ignored) {}
+                  }
                   Toast.makeText(this, "Не вдалося відкрити: " + packageName, Toast.LENGTH_SHORT).show();
               }
 
-              private void updateClock() {
+              private void updateClockAndStatus() {
                   Date now = new Date();
                   hourView.setText(new SimpleDateFormat("HH", Locale.getDefault()).format(now));
                   minView.setText(new SimpleDateFormat("mm", Locale.getDefault()).format(now));
@@ -320,6 +368,30 @@ jobs:
                       dayStr = dayStr.substring(0, 1).toUpperCase() + dayStr.substring(1);
                   }
                   dateView.setText(dayStr);
+
+                  String netStatus = getNetworkInfoText();
+                  headerLabel.setText("WORKSPACE  /  HISENSE TV  ·  " + netStatus);
+              }
+
+              private String getNetworkInfoText() {
+                  try {
+                      ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                      NetworkInfo info = cm != null ? cm.getActiveNetworkInfo() : null;
+                      if (info != null && info.isConnected()) {
+                          WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                          if (wm != null) {
+                              WifiInfo wi = wm.getConnectionInfo();
+                              int ip = wi.getIpAddress();
+                              if (ip != 0) {
+                                  String ipStr = String.format(Locale.US, "%d.%d.%d.%d",
+                                      (ip & 0xff), (ip >> 8 & 0xff), (ip >> 16 & 0xff), (ip >> 24 & 0xff));
+                                  return "ONLINE (" + ipStr + ")";
+                              }
+                          }
+                          return "ONLINE";
+                      }
+                  } catch (Exception ignored) {}
+                  return "OFFLINE";
               }
 
               @Override
@@ -354,21 +426,18 @@ jobs:
                       float w = getWidth();
                       float h = getHeight();
 
-                      // Підкладка іконки Notion
                       paint.setStyle(Paint.Style.FILL);
                       paint.setColor(Color.parseColor("#2C2C2C"));
                       canvas.drawRoundRect(new RectF(0, 0, w, h), 12, 12, paint);
 
                       paint.setColor(color);
                       if (type == 1) {
-                          // Іконка монітора / HDMI
                           paint.setStyle(Paint.Style.STROKE);
                           paint.setStrokeWidth(4f);
                           canvas.drawRoundRect(new RectF(w * 0.22f, h * 0.26f, w * 0.78f, h * 0.66f), 4, 4, paint);
                           canvas.drawLine(w * 0.38f, h * 0.76f, w * 0.62f, h * 0.76f, paint);
                           canvas.drawLine(w * 0.50f, h * 0.66f, w * 0.50f, h * 0.76f, paint);
                       } else if (type == 2) {
-                          // Іконка Play (YouTube)
                           paint.setStyle(Paint.Style.FILL);
                           Path play = new Path();
                           play.moveTo(w * 0.38f, h * 0.30f);
@@ -376,8 +445,12 @@ jobs:
                           play.lineTo(w * 0.38f, h * 0.70f);
                           play.close();
                           canvas.drawPath(play, paint);
+                      } else if (type == 4) {
+                          paint.setStyle(Paint.Style.STROKE);
+                          paint.setStrokeWidth(4f);
+                          canvas.drawRoundRect(new RectF(w * 0.28f, h * 0.34f, w * 0.72f, h * 0.74f), 4, 4, paint);
+                          canvas.drawArc(new RectF(w * 0.38f, h * 0.22f, w * 0.62f, h * 0.44f), 180, 180, false, paint);
                       } else {
-                          // Іконка шестерні / повзунків (Налаштування)
                           paint.setStyle(Paint.Style.STROKE);
                           paint.setStrokeWidth(4f);
                           canvas.drawCircle(w * 0.5f, h * 0.5f, w * 0.22f, paint);
