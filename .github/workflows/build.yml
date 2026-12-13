@@ -23,8 +23,8 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.minimal.tv"
-              android:versionCode="6"
-              android:versionName="6.0">
+              android:versionCode="7"
+              android:versionName="7.0">
               <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
               <uses-feature android:name="android.software.leanback" android:required="false" />
               <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -112,12 +112,12 @@ jobs:
                   FrameLayout container = new FrameLayout(this);
                   container.setBackgroundColor(Color.parseColor("#141414"));
 
-                  // Завантажуємо та повертаємо фонову картинку на 90° горизонтально
+                  // Поворот фонової картинки на 270° (правильне горизонтальне положення)
                   ImageView bgImage = new ImageView(this);
                   Bitmap original = BitmapFactory.decodeResource(getResources(), R.drawable.bg);
                   if (original != null) {
                       Matrix matrix = new Matrix();
-                      matrix.postRotate(90f);
+                      matrix.postRotate(270f);
                       Bitmap rotated = Bitmap.createBitmap(
                           original, 0, 0, original.getWidth(), original.getHeight(), matrix, true
                       );
@@ -129,7 +129,6 @@ jobs:
                       ViewGroup.LayoutParams.MATCH_PARENT
                   ));
 
-                  // Легке затемнення для чіткого контрасту годинника та кнопок
                   View scrim = new View(this);
                   scrim.setBackgroundColor(Color.parseColor("#59121212"));
                   container.addView(scrim, new FrameLayout.LayoutParams(
@@ -137,7 +136,6 @@ jobs:
                       ViewGroup.LayoutParams.MATCH_PARENT
                   ));
 
-                  // Основний інтерфейс
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setGravity(Gravity.CENTER);
