@@ -23,8 +23,8 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.minimal.tv"
-              android:versionCode="5"
-              android:versionName="5.0">
+              android:versionCode="6"
+              android:versionName="6.0">
               <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
               <uses-feature android:name="android.software.leanback" android:required="false" />
               <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -64,8 +64,11 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.pm.PackageManager;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.graphics.Canvas;
           import android.graphics.Color;
+          import android.graphics.Matrix;
           import android.graphics.Paint;
           import android.graphics.Path;
           import android.graphics.RectF;
@@ -109,30 +112,37 @@ jobs:
                   FrameLayout container = new FrameLayout(this);
                   container.setBackgroundColor(Color.parseColor("#141414"));
 
-                  // Фонове зображення (Стіч та Енджел)
+                  // Завантажуємо та повертаємо фонову картинку на 90° горизонтально
                   ImageView bgImage = new ImageView(this);
-                  bgImage.setImageResource(R.drawable.bg);
+                  Bitmap original = BitmapFactory.decodeResource(getResources(), R.drawable.bg);
+                  if (original != null) {
+                      Matrix matrix = new Matrix();
+                      matrix.postRotate(90f);
+                      Bitmap rotated = Bitmap.createBitmap(
+                          original, 0, 0, original.getWidth(), original.getHeight(), matrix, true
+                      );
+                      bgImage.setImageBitmap(rotated);
+                  }
                   bgImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
                   container.addView(bgImage, new FrameLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT,
                       ViewGroup.LayoutParams.MATCH_PARENT
                   ));
 
-                  // М'яке затемнення фону для ідеальної читабельності тексту та карток
+                  // Легке затемнення для чіткого контрасту годинника та кнопок
                   View scrim = new View(this);
-                  scrim.setBackgroundColor(Color.parseColor("#66121212"));
+                  scrim.setBackgroundColor(Color.parseColor("#59121212"));
                   container.addView(scrim, new FrameLayout.LayoutParams(
                       ViewGroup.LayoutParams.MATCH_PARENT,
                       ViewGroup.LayoutParams.MATCH_PARENT
                   ));
 
-                  // Основний контейнер інтерфейсу
+                  // Основний інтерфейс
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setGravity(Gravity.CENTER);
                   root.setPadding(50, 40, 50, 40);
 
-                  // Незмінний заголовок HOME TV у стилі пудрового акценту Енджел
                   TextView headerLabel = new TextView(this);
                   headerLabel.setText("HOME TV");
                   headerLabel.setTextColor(Color.parseColor("#E8C4C3"));
@@ -142,7 +152,6 @@ jobs:
                   headerLabel.setPadding(0, 0, 0, 28);
                   root.addView(headerLabel);
 
-                  // Незмінний Flip-годинник в адаптованій темній скляній палітрі
                   LinearLayout clockRow = new LinearLayout(this);
                   clockRow.setOrientation(LinearLayout.HORIZONTAL);
                   clockRow.setGravity(Gravity.CENTER);
@@ -163,7 +172,7 @@ jobs:
                   metaCol.setPadding(28, 0, 0, 0);
 
                   secView = new TextView(this);
-                  secView.setTextColor(Color.parseColor("#E39B9A")); // Пудрово-рожевий акцент Енджел
+                  secView.setTextColor(Color.parseColor("#E39B9A"));
                   secView.setTextSize(22);
                   secView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
 
@@ -186,7 +195,6 @@ jobs:
                   spacer.setLayoutParams(new LinearLayout.LayoutParams(1, 56));
                   root.addView(spacer);
 
-                  // 3 мінімалістичні картки без зайвих описів (тільки іконка та назва)
                   LinearLayout cardsRow = new LinearLayout(this);
                   cardsRow.setOrientation(LinearLayout.HORIZONTAL);
                   cardsRow.setGravity(Gravity.CENTER);
@@ -252,7 +260,7 @@ jobs:
                   tv.setHeight(145);
 
                   GradientDrawable bg = new GradientDrawable();
-                  bg.setColor(Color.parseColor("#CC1F1D1E")); // Напівпрозорий графіт
+                  bg.setColor(Color.parseColor("#CC1F1D1E"));
                   bg.setCornerRadius(18);
                   bg.setStroke(2, Color.parseColor("#4DFFFFFF"));
                   tv.setBackground(bg);
@@ -317,10 +325,10 @@ jobs:
                   shape.setCornerRadius(18);
                   if (focused) {
                       shape.setColor(Color.parseColor("#E6262223"));
-                      shape.setStroke(4, Color.parseColor("#E39B9A")); // Пудрово-рожева рамка фокусу
+                      shape.setStroke(4, Color.parseColor("#E39B9A"));
                       titleView.setTextColor(Color.WHITE);
                   } else {
-                      shape.setColor(Color.parseColor("#BF1C1A1B")); // Напівпрозора картка
+                      shape.setColor(Color.parseColor("#BF1C1A1B"));
                       shape.setStroke(2, Color.parseColor("#3DFFFFFF"));
                       titleView.setTextColor(Color.parseColor("#E8E1E1"));
                   }
