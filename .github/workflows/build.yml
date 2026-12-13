@@ -511,9 +511,9 @@ jobs:
           ANDROID_JAR=$(find "$ANDROID_SDK/platforms" -name "android.jar" | sort -V | tail -n 1)
           BUILD_TOOLS=$(find "$ANDROID_SDK/build-tools" -maxdepth 1 -mindepth 1 | sort -V | tail -n 1)
 
-          "$BUILD_TOOLS/aapt2" compile res/drawable-nodpi/bg.jpg -o build/res.zip
+          "$BUILD_TOOLS/aapt2" compile --dir res -o build/res.zip
           "$BUILD_TOOLS/aapt2" link -o build/unaligned.apk --manifest AndroidManifest.xml -I "$ANDROID_JAR" --java build/gen build/res.zip
-          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d build/obj src/com/minimal/tv/MainActivity.java src/com/minimal/tv/BootReceiver.java build/gen/com/minimal/tv/R.java
+          javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -d build/obj src/com/minimal/tv/MainActivity.java src/com/minimal/tv/HomeInterceptorService.java build/gen/com/minimal/tv/R.java
           "$BUILD_TOOLS/d8" build/obj/com/minimal/tv/*.class --lib "$ANDROID_JAR" --output build/apk
           (cd build/apk && "$BUILD_TOOLS/aapt" add ../unaligned.apk classes.dex)
           "$BUILD_TOOLS/zipalign" -f 4 build/unaligned.apk build/aligned.apk
