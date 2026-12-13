@@ -16,18 +16,26 @@ jobs:
 
       - name: Create Source Files and Build APK
         run: |
-          mkdir -p src/com/minimal/tv res/drawable-nodpi build/obj build/apk
+          mkdir -p src/com/minimal/tv res/drawable-nodpi res/xml build/obj build/apk
           cp bg.jpg res/drawable-nodpi/bg.jpg
+
+          cat << 'EOF' > res/xml/accessibility_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagRequestFilterKeyEvents"
+              android:canRequestFilterKeyEvents="true"
+              android:notificationTimeout="50" />
+          EOF
 
           cat << 'EOF' > AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android"
               package="com.minimal.tv"
-              android:versionCode="8"
-              android:versionName="8.0">
+              android:versionCode="9"
+              android:versionName="9.0">
               <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="30" />
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
               <uses-feature android:name="android.software.leanback" android:required="false" />
               <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -55,30 +63,64 @@ jobs:
                       </intent-filter>
                   </activity>
 
-                  <receiver android:name=".BootReceiver" android:enabled="true" android:exported="true">
+                  <service
+                      android:name=".HomeInterceptorService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
                       <intent-filter>
-                          <action android:name="android.intent.action.BOOT_COMPLETED" />
-                          <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
                       </intent-filter>
-                  </receiver>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_config" />
+                  </service>
               </application>
           </manifest>
           EOF
 
-          cat << 'EOF' > src/com/minimal/tv/BootReceiver.java
+          cat << 'EOF' > src/com/minimal/tv/HomeInterceptorService.java
           package com.minimal.tv;
 
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
+          import android.accessibilityservice.AccessibilityService;
           import android.content.Intent;
+          import android.view.KeyEvent;
+          import android.view.accessibility.AccessibilityEvent;
 
-          public class BootReceiver extends BroadcastReceiver {
+          public class HomeInterceptorService extends AccessibilityService {
+
               @Override
-              public void onReceive(Context context, Intent intent) {
-                  Intent i = new Intent(context, MainActivity.class);
-                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                  context.startActivity(i);
+              protected void onServiceConnected() {
+                  super.onServiceConnected();
+                  openMinimalLauncher();
               }
+
+              @Override
+              public void onAccessibilityEvent(AccessibilityEvent event) {
+                  if (event != null && event.getPackageName() != null) {
+                      String pkg = event.getPackageName().toString();
+                      if ("com.google.android.tvlauncher".equals(pkg)) {
+                          openMinimalLauncher();
+                      }
+                  }
+              }
+
+              @Override
+              protected boolean onKeyEvent(KeyEvent event) {
+                  if (event.getKeyCode() == KeyEvent.KEYCODE_HOME && event.getAction() == KeyEvent.ACTION_DOWN) {
+                      openMinimalLauncher();
+                      return true;
+                  }
+                  return super.onKeyEvent(event);
+              }
+
+              private void openMinimalLauncher() {
+                  Intent i = new Intent(this, MainActivity.class);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                  startActivity(i);
+              }
+
+              @Override
+              public void onInterrupt() {}
           }
           EOF
 
